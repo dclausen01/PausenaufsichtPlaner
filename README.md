@@ -2,15 +2,19 @@
 
 Ein interaktives Webbasiertes System zur Planung von Pausenaufsichten in Schulen.
 
+> **Anleitung für Lehrkräfte und Admins:** [BENUTZERHANDBUCH.md](BENUTZERHANDBUCH.md)
+> — diese Datei hier beschreibt Installation, Konfiguration und Betrieb.
+
 ## Features
 
 - **Benutzerfreundliche Oberfläche**: Intuitive Klick-basierte Zuweisung von Aufsichten
 - **Echtzeit-Updates**: WebSocket-basierte Live-Aktualisierungen für simultane Bearbeitung
 - **Verschlüsselte Daten**: Lehrerdaten werden verschlüsselt in der Datenbank gespeichert
-- **Admin-Panel**: CSV-Export und Statistiken für Administratoren
+- **Admin-Panel**: Zeitslot-Verfügbarkeit, Auswertung pro Lehrkraft, Planungsperioden
+- **Druck/PDF-Export**: Wochenvorlage und persönliche Aufsichten drucken
 - **Responsive Design**: Funktioniert auf Desktop und mobilen Geräten
-- **Validierung**: Warnung bei Überschreibung bestehender Zuweisungen
-- **Visuelle Rückmeldung**: Rote Zellen für leere Slots, grüne für belegte
+- **Validierung**: Warnung bei Doppelbelegung und Überschreibung bestehender Zuweisungen
+- **Visuelle Rückmeldung**: Graue Zellen für leere Slots, grüne für belegte, gelbe für Tauschangebote
 
 ## Technische Details
 
@@ -133,22 +137,26 @@ Die folgenden Bereiche sind vorkonfiguriert:
 
 ## Verwendung
 
+Die ausführliche Bedienanleitung steht im
+[Benutzerhandbuch](BENUTZERHANDBUCH.md). Kurzfassung:
+
 ### Für Lehrkräfte
 
 1. **Anmelden**: Mit Schul-Login (Benutzername + Passwort) anmelden
-2. **Zeitraum wählen**: Start- und Enddatum auswählen
-3. **Aufsichten zuweisen**:
-   - Auf leere (rote) Zellen klicken
-   - Lehrkraft suchen und auswählen
-   - Zuweisung bestätigen
-4. **Änderungen**: Auf belegte (grüne) Zellen klicken zum Ändern/Entfernen
+2. **Standort wählen**: Reiter Rendsburg / Eckernförde
+3. **Aufsicht übernehmen**: Auf ein leeres (graues) Feld klicken und bestätigen
+4. **Änderungen**: Klick auf die eigene (grüne) Aufsicht zum Entfernen oder
+   Anbieten in der Tauschbörse
 
 ### Für Administratoren
 
-1. **Admin-Anmeldung**: Mit Schul-Login anmelden (Kennung muss in `ADMIN_USERS` stehen)
-2. **Statistiken**: Übersicht über Zuweisungen und offene Aufsichten
-3. **CSV-Export**: Aufsichtspläne für gewählten Zeitraum exportieren
-4. **Lehrkräfte-Übersicht**: Anzahl Zuweisungen pro Lehrkraft
+1. **Admin-Anmeldung**: Unter `/admin` mit Schul-Login anmelden (Kennung muss in
+   `ADMIN_USERS` stehen)
+2. **Zeitslot-Verfügbarkeit**: Festlegen, welche Pausenzeiten je Bereich gelten
+3. **Lehrkräfte-Übersicht**: Anzahl Aufsichten pro Lehrkraft in der Wochenvorlage
+4. **Planungsperioden**: Neue Periode starten (Vorlage leeren, Altdaten bleiben
+   archiviert)
+5. **Druck/PDF**: Wochenvorlage des gewählten Standorts exportieren
 
 ## Sicherheit
 
