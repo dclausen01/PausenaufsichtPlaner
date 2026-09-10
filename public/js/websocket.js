@@ -58,6 +58,11 @@ class WebSocketManager {
             this.refreshViews();
         });
 
+        // Eintragung gestoppt/freigegeben — sofort bei allen Nutzern anwenden
+        this.socket.on('lockChanged', (lock) => {
+            this.handleLockChanged(lock);
+        });
+
         // Tauschbörse-Events
         this.socket.on('assignmentOffered', (assignment) => {
             this.showStatusMessage(`${assignment.teacher_name} bietet eine Aufsicht zum Tausch an (${assignment.area_name})`, 'info');
@@ -72,6 +77,32 @@ class WebSocketManager {
             this.showStatusMessage(`${data.assignment.teacher_name} hat die Aufsicht von ${data.previousTeacherName} übernommen`, 'info');
             this.refreshViews();
         });
+    }
+
+    // Hinweisschild bzw. Banner in Haupt- und Admin-Ansicht aktualisieren
+    handleLockChanged(lock) {
+        if (window.app && typeof window.app.applyLockState === 'function') {
+            window.app.applyLockState(lock);
+            // Nach der Freigabe den Stand nachziehen, den der Admin
+            // zwischenzeitlich gepflegt hat
+            if (!(lock && lock.locked) && typeof window.app.loadSchedule === 'function') {
+                window.app.loadSchedule();
+            }
+        }
+        if (window.adminApp && typeof window.adminApp.applyLockState === 'function') {
+            // Nur melden, wenn ein anderer Admin umgeschaltet hat — wer selbst
+            // stoppt/freigibt, hat seine Rückmeldung schon
+            const wasLocked = Boolean(window.adminApp.lock && window.adminApp.lock.locked);
+            const isLocked = Boolean(lock && lock.locked);
+            window.adminApp.applyLockState(lock);
+
+            if (wasLocked !== isLocked) {
+                this.showStatusMessage(
+                    isLocked ? 'Eintragung wurde gestoppt' : 'Eintragung wurde wieder freigegeben',
+                    'info'
+                );
+            }
+        }
     }
 
     // Vorlage in Haupt- bzw. Admin-Ansicht neu laden

@@ -11,6 +11,9 @@ Ein interaktives Webbasiertes System zur Planung von Pausenaufsichten in Schulen
 - **Echtzeit-Updates**: WebSocket-basierte Live-Aktualisierungen für simultane Bearbeitung
 - **Verschlüsselte Daten**: Lehrerdaten werden verschlüsselt in der Datenbank gespeichert
 - **Admin-Panel**: Zeitslot-Verfügbarkeit, Auswertung pro Lehrkraft, Planungsperioden
+- **Eintragung stoppen**: Admin beendet die Eintragungsphase — alle Lehrkräfte
+  sehen sofort ein Hinweisschild (z. B. „Ab jetzt bitte Pausenaufsichten bei
+  WebUntis beachten")
 - **Druck/PDF-Export**: Wochenvorlage und persönliche Aufsichten drucken
 - **Responsive Design**: Funktioniert auf Desktop und mobilen Geräten
 - **Validierung**: Warnung bei Doppelbelegung und Überschreibung bestehender Zuweisungen
@@ -156,7 +159,8 @@ Die ausführliche Bedienanleitung steht im
 3. **Lehrkräfte-Übersicht**: Anzahl Aufsichten pro Lehrkraft in der Wochenvorlage
 4. **Planungsperioden**: Neue Periode starten (Vorlage leeren, Altdaten bleiben
    archiviert)
-5. **Druck/PDF**: Wochenvorlage des gewählten Standorts exportieren
+5. **Eintragung stoppen**: Eintragungsphase beenden und Hinweisschild anzeigen
+6. **Druck/PDF**: Wochenvorlage des gewählten Standorts exportieren
 
 ## Sicherheit
 
@@ -178,6 +182,23 @@ anbieten bzw. Angebote zurückziehen.
 Hinweis: Nach der Übertragung nach UNTIS sind Tausche im Tool nicht mehr
 automatisch dort abgebildet — Änderungen dann auch in UNTIS nachziehen.
 
+## Eintragung stoppen
+
+Mit **Eintragung stoppen** im Admin-Panel wird die Eintragungsphase beendet.
+Der Admin kann dabei den Hinweistext anpassen; vorbelegt ist „Ab jetzt bitte
+Pausenaufsichten bei WebUntis beachten".
+
+- Lehrkräfte sehen den Hinweis sofort (per WebSocket, ohne Neuladen) als
+  nicht schließbares Schild über dem abgedunkelten Plan; es bleibt nur
+  **Abmelden**.
+- Serverseitig antworten alle schreibenden Endpunkte (Zuweisung anlegen,
+  ändern, löschen sowie Tauschbörse) mit **HTTP 423 Locked**.
+- **Admins sind ausgenommen** und können weiterhin korrigieren; im Admin-Panel
+  weist ein Hinweisstreifen auf die Sperre hin.
+- Der Sperrzustand hängt an der aktiven Planungsperiode
+  (`planning_periods.locked_at` / `lock_message`) — eine neue Periode startet
+  automatisch wieder offen.
+
 ## Datenmodell: Wochenvorlage & Planungsperioden
 
 Die Planung ist eine **Wochenvorlage**: Zuweisungen gelten pro Wochentag
@@ -196,7 +217,8 @@ einer **Planungsperiode** (z. B. Halbjahr):
 - **teachers**: Verschlüsselte Lehrerdaten
 - **areas**: Aufsichtsbereiche mit Anzahl benötigter Aufsichten
 - **time_slots**: Pausenzeiten mit Anzeigereihenfolge
-- **planning_periods**: Planungsperioden (genau eine aktiv)
+- **planning_periods**: Planungsperioden (genau eine aktiv), inkl. Sperre der
+  Eintragung (`locked_at`, `lock_message`)
 - **supervision_assignments**: Zuweisungen pro Periode, Bereich, Zeitslot und Wochentag
 
 ## Troubleshooting

@@ -141,6 +141,30 @@ const canModifyTeacherAssignment = (req, res, next) => {
     }
 };
 
+// Eintragung gestoppt? Dann sind für Lehrkräfte alle schreibenden Aktionen
+// dicht (Eintragen, Ändern, Löschen, Tauschbörse). Admins dürfen weiter
+// korrigieren und nachtragen.
+const requireUnlocked = async (req, res, next) => {
+    if (req.session.isAdmin) {
+        return next();
+    }
+
+    try {
+        const lock = await PlanningPeriod.getLockState();
+        if (lock.locked) {
+            return res.status(423).json({
+                error: lock.message,
+                locked: true,
+                lock
+            });
+        }
+        next();
+    } catch (error) {
+        console.error('Error checking lock state:', error);
+        res.status(500).json({ error: 'Sperrstatus konnte nicht geprüft werden' });
+    }
+};
+
 // Routes
 
 // Authentication
@@ -240,13 +264,21 @@ app.get('/api/auth-status', async (req, res) => {
         console.error('Error loading selected teacher for auth-status:', error);
     }
 
+    let lock = { locked: false, message: null, lockedAt: null };
+    try {
+        lock = await PlanningPeriod.getLockState();
+    } catch (error) {
+        console.error('Error loading lock state for auth-status:', error);
+    }
+
     res.json({
         authenticated: !!req.session.authenticated,
         isAdmin: !!req.session.isAdmin,
         teacherSelected: !!req.session.teacherSelected,
         selectedTeacherId: req.session.selectedTeacherId || null,
         selectedTeacher,
-        authMode: AUTH_MODE
+        authMode: AUTH_MODE,
+        lock
     });
 });
 
@@ -409,6 +441,7 @@ app.get('/api/assignments/template', requireAuth, async (req, res) => {
 
         const template = await Assignment.getTemplateMatrix(period.id);
         template.period = period;
+        template.lock = PlanningPeriod.toLockState(period);
         res.json(template);
     } catch (error) {
         console.error('Error getting template:', error);
@@ -455,7 +488,7 @@ app.get('/api/assignments/offers', requireAuth, async (req, res) => {
 });
 
 // Eigene Aufsicht zum Tausch anbieten (Admin: jede Aufsicht)
-app.post('/api/assignments/:id/offer', requireAuth, requireTeacherSelection, async (req, res) => {
+app.post('/api/assignments/:id/offer', requireAuth, requireTeacherSelection, requireUnlocked, async (req, res) => {
     try {
         const assignment = await Assignment.getById(req.params.id);
         if (!assignment) {
@@ -475,7 +508,7 @@ app.post('/api/assignments/:id/offer', requireAuth, requireTeacherSelection, asy
 });
 
 // Tauschangebot zurückziehen
-app.delete('/api/assignments/:id/offer', requireAuth, requireTeacherSelection, async (req, res) => {
+app.delete('/api/assignments/:id/offer', requireAuth, requireTeacherSelection, requireUnlocked, async (req, res) => {
     try {
         const assignment = await Assignment.getById(req.params.id);
         if (!assignment) {
@@ -495,7 +528,7 @@ app.delete('/api/assignments/:id/offer', requireAuth, requireTeacherSelection, a
 });
 
 // Angebotene Aufsicht übernehmen
-app.post('/api/assignments/:id/take', requireAuth, requireTeacherSelection, async (req, res) => {
+app.post('/api/assignments/:id/take', requireAuth, requireTeacherSelection, requireUnlocked, async (req, res) => {
     try {
         const takerId = req.session.selectedTeacherId;
         if (!takerId) {
@@ -528,7 +561,7 @@ app.post('/api/assignments/:id/take', requireAuth, requireTeacherSelection, asyn
     }
 });
 
-app.post('/api/assignments', requireAuth, requireTeacherSelection, canModifyTeacherAssignment, async (req, res) => {
+app.post('/api/assignments', requireAuth, requireTeacherSelection, requireUnlocked, canModifyTeacherAssignment, async (req, res) => {
     try {
         const { areaId, timeSlotId, weekday, teacherId, supervisionNumber } = req.body;
 
@@ -564,7 +597,7 @@ app.post('/api/assignments', requireAuth, requireTeacherSelection, canModifyTeac
     }
 });
 
-app.put('/api/assignments/:id', requireAuth, requireTeacherSelection, canModifyTeacherAssignment, async (req, res) => {
+app.put('/api/assignments/:id', requireAuth, requireTeacherSelection, requireUnlocked, canModifyTeacherAssignment, async (req, res) => {
     try {
         const { id } = req.params;
         const { teacherId } = req.body;
@@ -602,7 +635,7 @@ app.put('/api/assignments/:id', requireAuth, requireTeacherSelection, canModifyT
     }
 });
 
-app.delete('/api/assignments/:id', requireAuth, requireTeacherSelection, async (req, res) => {
+app.delete('/api/assignments/:id', requireAuth, requireTeacherSelection, requireUnlocked, async (req, res) => {
     try {
         const { id } = req.params;
         
@@ -781,6 +814,8 @@ app.post('/api/admin/periods', requireAdminAuth, async (req, res) => {
 
         // Alle Clients informieren: Vorlage ist jetzt leer (neue Periode)
         io.emit('periodStarted', { period });
+        // Neue Periode startet offen — evtl. angezeigte Hinweisschilder entfernen
+        io.emit('lockChanged', PlanningPeriod.toLockState(period));
 
         res.json({
             success: true,
@@ -790,6 +825,52 @@ app.post('/api/admin/periods', requireAdminAuth, async (req, res) => {
     } catch (error) {
         console.error('Error creating period:', error);
         res.status(500).json({ error: 'Failed to create period' });
+    }
+});
+
+// Eintragung stoppen/freigeben (nur Admin). Der Sperrzustand hängt an der
+// aktiven Planungsperiode — eine neue Periode startet damit automatisch offen.
+app.get('/api/admin/lock', requireAdminAuth, async (req, res) => {
+    try {
+        const lock = await PlanningPeriod.getLockState();
+        res.json(lock);
+    } catch (error) {
+        console.error('Error getting lock state:', error);
+        res.status(500).json({ error: 'Failed to get lock state' });
+    }
+});
+
+app.post('/api/admin/lock', requireAdminAuth, async (req, res) => {
+    try {
+        const { message } = req.body || {};
+        const period = await PlanningPeriod.lock(message);
+        const lock = PlanningPeriod.toLockState(period);
+
+        console.log(`Eintragung gestoppt (Periode "${period.name}"): ${lock.message}`);
+
+        // Alle Clients sofort sperren und den Hinweis anzeigen
+        io.emit('lockChanged', lock);
+
+        res.json({ success: true, lock });
+    } catch (error) {
+        console.error('Error locking period:', error);
+        res.status(500).json({ error: 'Failed to lock period' });
+    }
+});
+
+app.delete('/api/admin/lock', requireAdminAuth, async (req, res) => {
+    try {
+        const period = await PlanningPeriod.unlock();
+        const lock = PlanningPeriod.toLockState(period);
+
+        console.log(`Eintragung wieder freigegeben (Periode "${period.name}")`);
+
+        io.emit('lockChanged', lock);
+
+        res.json({ success: true, lock });
+    } catch (error) {
+        console.error('Error unlocking period:', error);
+        res.status(500).json({ error: 'Failed to unlock period' });
     }
 });
 
@@ -885,6 +966,17 @@ async function updateDatabaseSchema() {
         if (!saInfo.some(column => column.name === 'offered_at')) {
             console.log('Ergänze offered_at-Spalte (Tauschbörse)...');
             await database.run('ALTER TABLE supervision_assignments ADD COLUMN offered_at DATETIME');
+        }
+
+        // Sperre der Eintragung: Spalten für bereits bestehende Datenbanken
+        const ppInfo = await database.query("PRAGMA table_info(planning_periods)");
+        if (!ppInfo.some(column => column.name === 'locked_at')) {
+            console.log('Ergänze locked_at-Spalte (Eintragung stoppen)...');
+            await database.run('ALTER TABLE planning_periods ADD COLUMN locked_at DATETIME');
+        }
+        if (!ppInfo.some(column => column.name === 'lock_message')) {
+            console.log('Ergänze lock_message-Spalte (Eintragung stoppen)...');
+            await database.run('ALTER TABLE planning_periods ADD COLUMN lock_message TEXT');
         }
 
         // Es muss immer eine aktive Planungsperiode geben

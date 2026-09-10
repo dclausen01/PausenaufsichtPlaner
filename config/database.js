@@ -51,10 +51,14 @@ class Database {
                 )`,
                 
                 // Planungsperioden (z. B. Halbjahre) — genau eine ist aktiv
+                // locked_at/lock_message: Admin kann die Eintragung stoppen —
+                // danach sehen alle Lehrkräfte nur noch den Hinweis
                 `CREATE TABLE IF NOT EXISTS planning_periods (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     name TEXT NOT NULL,
                     is_active BOOLEAN NOT NULL DEFAULT 0,
+                    locked_at DATETIME,
+                    lock_message TEXT,
                     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
                 )`,
 

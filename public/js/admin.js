@@ -23,7 +23,11 @@ class AdminApp {
         return entry ? entry.name : '';
     }
 
+    /** Vorbelegter Hinweistext beim Stoppen der Eintragung. */
+    static DEFAULT_LOCK_MESSAGE = 'Ab jetzt bitte Pausenaufsichten bei WebUntis beachten';
+
     constructor() {
+        this.lock = { locked: false, message: null, lockedAt: null };
         this.authenticated = false;
         this.isAdmin = false;
         this.teachers = [];
@@ -63,6 +67,7 @@ class AdminApp {
             this.authenticated = data.authenticated;
             this.isAdmin = data.isAdmin;
             this.authMode = data.authMode || 'legacy';
+            this.applyLockState(data.lock);
 
             // Im Legacy-Modus gibt es keinen Benutzernamen im Login-Formular
             const usernameGroup = document.getElementById('usernameGroup');
@@ -150,6 +155,23 @@ class AdminApp {
         // Reset supervisions button
         document.getElementById('resetSupervisionBtn').addEventListener('click', () => {
             this.handleResetSupervisions();
+        });
+
+        // Eintragung stoppen / wieder freigeben
+        document.getElementById('toggleLockBtn').addEventListener('click', () => {
+            this.handleToggleLock();
+        });
+
+        document.getElementById('closeLockModal').addEventListener('click', () => {
+            this.hideLockModal();
+        });
+
+        document.getElementById('cancelLock').addEventListener('click', () => {
+            this.hideLockModal();
+        });
+
+        document.getElementById('confirmLock').addEventListener('click', () => {
+            this.submitLock();
         });
 
         // Statistik-Übersicht (Aufsichten pro Lehrkraft)
@@ -328,6 +350,7 @@ class AdminApp {
             const template = await response.json();
             this.templateAssignments = template.assignments;
             this.currentPeriod = template.period;
+            this.applyLockState(template.lock);
 
             // Aktive Periode im Kopfbereich anzeigen
             const userInfo = document.getElementById('userInfo');
@@ -1146,6 +1169,96 @@ class AdminApp {
             if (checkbox) {
                 checkbox.checked = !isAvailable;
             }
+        }
+    }
+
+    /* ------------------------------------------------------------------
+       Eintragung stoppen / freigeben
+       ------------------------------------------------------------------ */
+
+    /** Aktualisiert Button und Hinweisstreifen im Admin-Panel. */
+    applyLockState(lock) {
+        this.lock = lock || { locked: false, message: null, lockedAt: null };
+
+        const button = document.getElementById('toggleLockBtn');
+        const banner = document.getElementById('lockBanner');
+        const bannerText = document.getElementById('lockBannerText');
+        if (!button || !banner || !bannerText) return;
+
+        if (this.lock.locked) {
+            const message = this.lock.message || AdminApp.DEFAULT_LOCK_MESSAGE;
+            button.textContent = 'Eintragung freigeben';
+            button.style.background = '#16a34a';
+            bannerText.textContent = `Eintragung ist gestoppt. Lehrkräfte sehen: „${message}" — Sie können weiterhin ändern.`;
+            banner.classList.remove('hidden');
+        } else {
+            button.textContent = 'Eintragung stoppen';
+            button.style.background = '';
+            banner.classList.add('hidden');
+        }
+    }
+
+    handleToggleLock() {
+        if (this.lock.locked) {
+            this.unlockPlanning();
+        } else {
+            this.showLockModal();
+        }
+    }
+
+    showLockModal() {
+        const input = document.getElementById('lockMessageInput');
+        input.value = this.lock.message || AdminApp.DEFAULT_LOCK_MESSAGE;
+        document.getElementById('lockModal').classList.remove('hidden');
+        input.focus();
+    }
+
+    hideLockModal() {
+        document.getElementById('lockModal').classList.add('hidden');
+    }
+
+    async submitLock() {
+        const message = document.getElementById('lockMessageInput').value;
+        this.hideLockModal();
+
+        try {
+            const response = await fetch('/api/admin/lock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message })
+            });
+            const data = await response.json();
+
+            if (response.ok) {
+                this.applyLockState(data.lock);
+                this.showStatusMessage('Eintragung gestoppt — alle Lehrkräfte sehen jetzt den Hinweis', 'success');
+            } else {
+                this.showStatusMessage(data.error || 'Fehler beim Stoppen der Eintragung', 'error');
+            }
+        } catch (error) {
+            console.error('Error locking planning:', error);
+            this.showStatusMessage('Verbindungsfehler beim Stoppen der Eintragung', 'error');
+        }
+    }
+
+    async unlockPlanning() {
+        if (!await this.showConfirmation('Eintragung wieder freigeben? Lehrkräfte können danach wieder eintragen und tauschen.')) {
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/admin/lock', { method: 'DELETE' });
+            const data = await response.json();
+
+            if (response.ok) {
+                this.applyLockState(data.lock);
+                this.showStatusMessage('Eintragung wieder freigegeben', 'success');
+            } else {
+                this.showStatusMessage(data.error || 'Fehler beim Freigeben', 'error');
+            }
+        } catch (error) {
+            console.error('Error unlocking planning:', error);
+            this.showStatusMessage('Verbindungsfehler beim Freigeben', 'error');
         }
     }
 

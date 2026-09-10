@@ -94,7 +94,15 @@ Wochentag und Pause, mit Bereich und Nummer der Aufsicht; angebotene Aufsichten
 sind mit 🔁 gekennzeichnet. Über **Drucken** lässt sich die Liste ausdrucken oder
 als PDF speichern.
 
-### 1.7 Plan drucken / als PDF speichern
+### 1.7 Wenn die Eintragung beendet ist
+
+Sobald die Administration die Eintragung stoppt, erscheint ein Hinweisschild
+über dem abgedunkelten Plan — standardmäßig **„Ab jetzt bitte Pausenaufsichten
+bei WebUntis beachten"**. Ab diesem Moment sind Eintragen, Ändern und Tauschen
+gesperrt; das Schild lässt sich nicht wegklicken, es bleibt nur **Abmelden**.
+Der aktuelle Stand steht dann in WebUntis.
+
+### 1.8 Plan drucken / als PDF speichern
 
 **🖨️ Drucken/PDF** erzeugt eine druckoptimierte Fassung der Wochenvorlage für den
 gerade gewählten Standort (alle Bereiche, Mo–Fr, unbesetzte Felder als „—").
@@ -143,7 +151,22 @@ Periode an:
   Oberfläche nicht rückgängig machen — daher vorher ggf. den Plan über
   **🖨️ Drucken/PDF** sichern.
 
-### 2.4 Drucken
+### 2.4 Eintragung stoppen
+
+**Eintragung stoppen** beendet die Eintragungsphase für das Kollegium:
+
+- Vor dem Stoppen lässt sich der **Hinweistext** anpassen; vorbelegt ist
+  „Ab jetzt bitte Pausenaufsichten bei WebUntis beachten".
+- Alle angemeldeten Lehrkräfte bekommen den Hinweis **sofort** als
+  Schild über dem abgedunkelten Plan — ohne Neuladen. Eintragen, Ändern,
+  Löschen und die Tauschbörse sind für sie gesperrt.
+- **Sie selbst können als Admin weiterhin ändern** und nachtragen; im
+  Admin-Panel erinnert ein gelber Streifen an die aktive Sperre.
+- **Eintragung freigeben** (gleicher Button) hebt die Sperre wieder auf.
+- Die Sperre hängt an der Planungsperiode: Eine **neue Planungsperiode**
+  startet automatisch wieder offen.
+
+### 2.5 Drucken
 
 **🖨️ Drucken/PDF** funktioniert wie in der Hauptansicht und exportiert die
 Wochenvorlage des gewählten Standorts.
@@ -157,6 +180,7 @@ Wochenvorlage des gewählten Standorts.
 | „Sie können nur Ihre eigenen Aufsichten bearbeiten" | Es wurde eine fremde Aufsicht angeklickt. Für einen Tausch die Kollegin/den Kollegen bitten, die Aufsicht anzubieten. |
 | „Diese Aufsicht ist bereits vergeben" | Jemand war eine Sekunde schneller. Seite prüfen und ein anderes freies Feld wählen. |
 | „Diese Aufsicht wird nicht (mehr) zum Tausch angeboten" | Das Angebot wurde inzwischen zurückgezogen oder übernommen. |
+| „Ab jetzt bitte Pausenaufsichten bei WebUntis beachten" | Die Administration hat die Eintragung gestoppt. Der aktuelle Stand steht in WebUntis. |
 | „Anmeldung erforderlich – bitte neu anmelden" | Die Sitzung ist abgelaufen. Seite neu laden und erneut anmelden. |
 | „Verbindungsfehler" | Netzwerk- oder Serverproblem. Seite neu laden; hält es an, bitte an die Administration wenden. |
 

@@ -928,6 +928,80 @@ button:focus-visible {
 }
 
 /* ==========================================================================
+   Eintragung gestoppt: Hinweisschild + Banner
+   ========================================================================== */
+/* Hinweisschild liegt über allen anderen Modals und lässt sich nicht
+   wegklicken — die Eintragung ist beendet */
+.lock-modal {
+    z-index: 3000;
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(6px);
+}
+
+.lock-modal .modal-content {
+    max-width: 480px;
+    text-align: center;
+    padding: 2rem 1.5rem 1.5rem;
+    border-top: 6px solid var(--danger);
+}
+
+.lock-modal .modal-body {
+    padding: 0;
+}
+
+.lock-modal-icon {
+    font-size: 2.75rem;
+    line-height: 1;
+    margin-bottom: 0.75rem;
+}
+
+.lock-modal h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.lock-modal p {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.5;
+    color: var(--text);
+    white-space: pre-wrap;
+}
+
+.lock-modal .modal-actions {
+    justify-content: center;
+    margin-top: 1.5rem;
+}
+
+/* Dauerhafter Hinweisstreifen — im Admin-Modus die einzige Anzeige,
+   weil Admins weiterhin bearbeiten dürfen */
+.lock-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    color: #78350f;
+    font-weight: 600;
+}
+
+.lock-banner-icon {
+    font-size: 1.15rem;
+}
+
+/* Gesperrte Ansicht: Plan bleibt lesbar, aber nichts ist mehr anklickbar */
+.schedule-locked .supervision-slot {
+    cursor: default;
+    pointer-events: none;
+    opacity: 0.85;
+}
+
+/* ==========================================================================
    Druck (Modal "Meine Aufsichten")
    ========================================================================== */
 @media print {
@@ -943,6 +1017,10 @@ button:focus-visible {
 
     .print-controls {
         display: none;
+    }
+
+    #lockModal {
+        display: none !important;
     }
 
     #myAssignmentsModal {

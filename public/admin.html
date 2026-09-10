@@ -527,12 +527,18 @@
                     </div>
                     <div style="display: flex; align-items: center; gap: 1rem;">
                         <button id="printScheduleBtn" class="btn-secondary">🖨️ Drucken/PDF</button>
+                        <button id="toggleLockBtn" class="btn-danger">Eintragung stoppen</button>
                         <button id="resetSupervisionBtn" class="btn-danger" style="background: #ff9800;">Neue Planungsperiode starten</button>
                         <span id="userInfo">Admin-Modus</span>
                         <button id="logoutBtn" class="btn-danger">Abmelden</button>
                     </div>
                 </div>
             </header>
+
+            <div id="lockBanner" class="lock-banner hidden">
+                <span class="lock-banner-icon" aria-hidden="true">🔒</span>
+                <span id="lockBannerText"></span>
+            </div>
 
             <!-- Loading Indicator -->
             <div id="loadingIndicator" class="loading">Lade Aufsichtspläne...</div>
@@ -637,6 +643,32 @@
                     <div class="modal-actions">
                         <button id="confirmYes" class="btn-primary">Ja</button>
                         <button id="confirmNo" class="btn-secondary">Nein</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Eintragung stoppen: Hinweistext festlegen -->
+        <div id="lockModal" class="modal hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Eintragung stoppen</h3>
+                    <button class="close-btn" id="closeLockModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p style="margin-bottom: 1rem; color: #666;">
+                        Lehrkräfte können danach nichts mehr eintragen, ändern oder tauschen
+                        und sehen nur noch das Hinweisschild. Sie selbst können als Admin
+                        weiterhin korrigieren.
+                    </p>
+                    <div class="form-group">
+                        <label for="lockMessageInput">Hinweistext:</label>
+                        <textarea id="lockMessageInput" rows="3" maxlength="300"
+                                  style="width: 100%; padding: 0.6rem; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; resize: vertical;"></textarea>
+                    </div>
+                    <div class="modal-actions">
+                        <button id="confirmLock" class="btn-danger">Eintragung stoppen</button>
+                        <button id="cancelLock" class="btn-secondary">Abbrechen</button>
                     </div>
                 </div>
             </div>

@@ -23,9 +23,12 @@ class PausenaufsichtApp {
         return entry ? entry.name : '';
     }
 
+    static DEFAULT_LOCK_MESSAGE = 'Ab jetzt bitte Pausenaufsichten bei WebUntis beachten';
+
     constructor() {
         this.authenticated = false;
         this.isAdmin = false;
+        this.lock = { locked: false, message: null, lockedAt: null };
         this.teacherSelected = false;
         this.selectedTeacherId = null;
         this.selectedTeacherInfo = null;
@@ -74,12 +77,13 @@ class PausenaufsichtApp {
             this.selectedTeacherId = data.selectedTeacherId;
             this.selectedTeacherInfo = data.selectedTeacher || null;
             this.authMode = data.authMode || 'legacy';
+            this.applyLockState(data.lock);
 
             // Im Legacy-Modus gibt es keinen Benutzernamen im Login-Formular
             this.updateLoginForm();
 
             // If authenticated but teacher not selected (and not admin), show teacher selection
-            if (this.authenticated && !this.isAdmin && !this.teacherSelected) {
+            if (this.authenticated && !this.isAdmin && !this.teacherSelected && !this.isLocked()) {
                 this.showTeacherSelectionModal();
             }
         } catch (error) {
@@ -116,6 +120,14 @@ class PausenaufsichtApp {
         document.getElementById('logoutBtn').addEventListener('click', () => {
             this.handleLogout();
         });
+
+        // Abmelden aus dem Hinweisschild (einzige verbleibende Aktion)
+        const lockLogoutBtn = document.getElementById('lockLogoutBtn');
+        if (lockLogoutBtn) {
+            lockLogoutBtn.addEventListener('click', () => {
+                this.handleLogout();
+            });
+        }
 
         // Location tab events
         document.getElementById('rendsburgTab').addEventListener('click', () => {
@@ -237,7 +249,7 @@ class PausenaufsichtApp {
 
                 // Nur im Legacy-Modus muss das Kürzel noch gewählt werden —
                 // bei LDAP ist die Lehrkraft durch die Anmeldung festgelegt
-                if (!this.isAdmin && !this.teacherSelected) {
+                if (!this.isAdmin && !this.teacherSelected && !this.isLocked()) {
                     this.showTeacherSelectionModal();
                 }
 
@@ -259,6 +271,7 @@ class PausenaufsichtApp {
             this.teacherSelected = false;
             this.selectedTeacherId = null;
             this.selectedTeacherInfo = null;
+            this.applyLockState(null);
             window.wsManager.disconnect();
             this.showLogin();
             this.showStatusMessage('Erfolgreich abgemeldet', 'success');
@@ -350,6 +363,7 @@ class PausenaufsichtApp {
             }
 
             this.currentSchedule = await response.json();
+            this.applyLockState(this.currentSchedule.lock);
             this.renderSchedule();
         } catch (error) {
             console.error('Error loading template:', error);
@@ -402,7 +416,9 @@ class PausenaufsichtApp {
             container.appendChild(areaElement);
         });
 
-        document.getElementById('scheduleContainer').classList.remove('hidden');
+        const scheduleContainer = document.getElementById('scheduleContainer');
+        scheduleContainer.classList.remove('hidden');
+        scheduleContainer.classList.toggle('schedule-locked', this.isLocked());
     }
 
     createSupervisionSlot(area, timeSlot, weekday, supervisionNumber, assignment) {
@@ -436,6 +452,11 @@ class PausenaufsichtApp {
     }
 
     handleSlotClick(slotElement) {
+        if (this.isLocked()) {
+            this.showLockModal();
+            return;
+        }
+
         const areaId = parseInt(slotElement.dataset.areaId);
         const timeSlotId = parseInt(slotElement.dataset.timeSlotId);
         const weekday = parseInt(slotElement.dataset.weekday);
@@ -759,7 +780,12 @@ class PausenaufsichtApp {
                     errorMessage = `Server-Fehler (${response.status}): ${errorText}`;
                 }
                 
-                if (response.status === 409) {
+                if (response.status === 423) {
+                    // Admin hat die Eintragung inzwischen gestoppt
+                    let payload = null;
+                    try { payload = JSON.parse(errorText); } catch (e) { /* Text bleibt */ }
+                    this.handleLockedResponse(response, payload);
+                } else if (response.status === 409) {
                     this.showStatusMessage('Diese Aufsicht ist bereits vergeben', 'error');
                 } else if (response.status === 401) {
                     this.showStatusMessage('Anmeldung erforderlich - bitte neu anmelden', 'error');
@@ -802,7 +828,9 @@ class PausenaufsichtApp {
                 this.showStatusMessage('Zuweisung entfernt', 'success');
             } else {
                 const error = await response.json();
-                this.showStatusMessage(error.error || 'Fehler beim Entfernen', 'error');
+                if (!this.handleLockedResponse(response, error)) {
+                    this.showStatusMessage(error.error || 'Fehler beim Entfernen', 'error');
+                }
             }
         } catch (error) {
             console.error('Error removing assignment:', error);
@@ -1063,6 +1091,94 @@ class PausenaufsichtApp {
         }, 5000);
     }
 
+    /* ------------------------------------------------------------------
+       Eintragung gestoppt
+       ------------------------------------------------------------------ */
+
+    /** Für Admins bleibt alles bedienbar — die Sperre gilt nur für Lehrkräfte. */
+    isLocked() {
+        return Boolean(this.lock && this.lock.locked) && !this.isAdmin;
+    }
+
+    lockMessage() {
+        return (this.lock && this.lock.message) || PausenaufsichtApp.DEFAULT_LOCK_MESSAGE;
+    }
+
+    /**
+     * Übernimmt den Sperrzustand vom Server und aktualisiert die Oberfläche:
+     * Lehrkräfte bekommen das blockierende Hinweisschild, Admins nur einen
+     * Hinweisstreifen.
+     */
+    applyLockState(lock) {
+        this.lock = lock || { locked: false, message: null, lockedAt: null };
+
+        const isLockedForMe = this.isLocked();
+        const banner = document.getElementById('lockBanner');
+        const bannerText = document.getElementById('lockBannerText');
+
+        if (banner && bannerText) {
+            if (this.lock.locked) {
+                bannerText.textContent = this.isAdmin
+                    ? `Eintragung ist gestoppt: „${this.lockMessage()}" — nur Sie als Admin können noch ändern.`
+                    : this.lockMessage();
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        if (isLockedForMe) {
+            this.showLockModal();
+        } else {
+            const wasShowing = !document.getElementById('lockModal')?.classList.contains('hidden');
+            this.hideLockModal();
+
+            // Nach der Freigabe die vom Hinweisschild verdrängte Kürzelauswahl
+            // wieder anbieten (Legacy-Modus)
+            if (wasShowing && this.authenticated && !this.isAdmin && !this.teacherSelected) {
+                this.showTeacherSelectionModal();
+            }
+        }
+
+        const scheduleContainer = document.getElementById('scheduleContainer');
+        if (scheduleContainer) {
+            scheduleContainer.classList.toggle('schedule-locked', isLockedForMe);
+        }
+    }
+
+    /** Hinweisschild anzeigen; alle anderen Dialoge werden geschlossen. */
+    showLockModal() {
+        const modal = document.getElementById('lockModal');
+        if (!modal) return;
+
+        document.getElementById('lockModalMessage').textContent = this.lockMessage();
+
+        // Offene Dialoge schließen — die Eintragung ist beendet
+        ['teacherModal', 'teacherSelectionModal', 'confirmModal', 'offersModal', 'myAssignmentsModal']
+            .forEach(id => {
+                const other = document.getElementById(id);
+                if (other) other.classList.add('hidden');
+            });
+
+        modal.classList.remove('hidden');
+    }
+
+    hideLockModal() {
+        const modal = document.getElementById('lockModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    /**
+     * Antwort einer schreibenden Anfrage prüfen: Bei 423 hat der Admin die
+     * Eintragung inzwischen gestoppt — Hinweisschild sofort anzeigen.
+     */
+    handleLockedResponse(response, data) {
+        if (response.status !== 423) return false;
+
+        this.applyLockState((data && data.lock) || { locked: true, message: data && data.error });
+        return true;
+    }
+
     // Teacher Selection Modal Methods
     showTeacherSelectionModal() {
         const modal = document.getElementById('teacherSelectionModal');
@@ -1257,7 +1373,7 @@ class PausenaufsichtApp {
                     wasOffered ? 'Tauschangebot zurückgezogen' : 'Aufsicht zum Tausch angeboten',
                     'success'
                 );
-            } else {
+            } else if (!this.handleLockedResponse(response, data)) {
                 this.showStatusMessage(data.error || 'Fehler beim Tauschangebot', 'error');
             }
         } catch (error) {
@@ -1298,7 +1414,7 @@ class PausenaufsichtApp {
 
             if (response.ok) {
                 this.showStatusMessage(`Aufsicht von ${ownerName} übernommen`, 'success');
-            } else {
+            } else if (!this.handleLockedResponse(response, data)) {
                 this.showStatusMessage(data.error || 'Übernahme fehlgeschlagen', 'error');
             }
         } catch (error) {

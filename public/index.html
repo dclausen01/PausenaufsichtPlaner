@@ -49,6 +49,11 @@
             </div>
         </header>
 
+        <div id="lockBanner" class="lock-banner hidden">
+            <span class="lock-banner-icon" aria-hidden="true">🔒</span>
+            <span id="lockBannerText"></span>
+        </div>
+
         <main>
             <div id="loadingIndicator" class="loading">Lade Daten...</div>
             <div id="scheduleContainer" class="hidden">
@@ -146,6 +151,22 @@
                             <!-- Offers will be populated here -->
                         </tbody>
                     </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hinweisschild bei gestoppter Eintragung: blockiert die Oberfläche
+             komplett, es geht nur noch das Abmelden -->
+        <div id="lockModal" class="modal lock-modal hidden" role="alertdialog"
+             aria-modal="true" aria-labelledby="lockModalTitle">
+            <div class="modal-content">
+                <div class="modal-body">
+                    <div class="lock-modal-icon" aria-hidden="true">🔒</div>
+                    <h2 id="lockModalTitle">Eintragung beendet</h2>
+                    <p id="lockModalMessage"></p>
+                    <div class="modal-actions">
+                        <button id="lockLogoutBtn" class="btn-secondary">Abmelden</button>
+                    </div>
                 </div>
             </div>
         </div>

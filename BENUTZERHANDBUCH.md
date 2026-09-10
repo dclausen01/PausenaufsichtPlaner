@@ -94,7 +94,15 @@ Wochentag und Pause, mit Bereich und Nummer der Aufsicht; angebotene Aufsichten
 sind mit 🔁 gekennzeichnet. Über **Drucken** lässt sich die Liste ausdrucken oder
 als PDF speichern.
 
-### 1.7 Plan drucken / als PDF speichern
+### 1.7 Wenn die Eintragung beendet ist
+
+Sobald die Administration die Eintragung stoppt, erscheint ein Hinweisschild
+über dem abgedunkelten Plan — standardmäßig **„Ab jetzt bitte Pausenaufsichten
+bei WebUntis beachten"**. Ab diesem Moment sind Eintragen, Ändern und Tauschen
+gesperrt; das Schild lässt sich nicht wegklicken, es bleibt nur **Abmelden**.
+Der aktuelle Stand steht dann in WebUntis.
+
+### 1.8 Plan drucken / als PDF speichern
 
 **🖨️ Drucken/PDF** erzeugt eine druckoptimierte Fassung der Wochenvorlage für den
 gerade gewählten Standort (alle Bereiche, Mo–Fr, unbesetzte Felder als „—").
